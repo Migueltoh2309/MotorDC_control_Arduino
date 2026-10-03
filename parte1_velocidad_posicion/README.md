@@ -18,8 +18,8 @@ para verificar el sentido y la resolución (4741.44 cuentas por vuelta).
 
 | Archivo | Rol |
 |---|---|
-| `02_identificacion_planta.ino` | Espera el comando `S`, aplica un escalón de 12 V y envía `velocidad_RPM,voltaje` por serial |
-| `adquisicion_datos.mlx` | Live script de MATLAB: abre el puerto, manda `S`, registra 6 s de datos y grafica velocidad y voltaje |
+| `02_identificacion_planta.ino` | Muestrea a 100 Hz con Timer1 y envía `velocidad_RPM,voltaje` por serial. El motor está quieto hasta recibir `S` (escalón de 12 V) y se detiene con `X` |
+| `adquisicion_datos.mlx` | Live script de MATLAB: abre el puerto, manda `S`, registra 6 s de datos, manda `X` y grafica velocidad y voltaje |
 
 La respuesta al escalón sirve para estimar el modelo de primer orden del motor
 (ganancia y constante de tiempo) para sintonizar los controladores. En MATLAB
@@ -32,6 +32,7 @@ hay que cambiar `port = "COM29"` por el puerto de tu placa.
 - Lazo a **100 Hz** con interrupción de Timer1 (`dt = 10 ms`)
 - Velocidad por diferencias finitas de la posición, filtrada con media móvil de 5 muestras
 - Ley de control: `u = Kp·e + Ki·∫e dt`, con `Kp = 1.2`, `Ki = 5.0`, saturada a 0–255
+- Anti-windup por integración condicional: la integral no crece mientras el PWM está saturado
 - Sentido de giro único (referencia ≥ 0)
 
 **Uso** (Monitor Serie a 115200 baudios): enviar `V<rpm>`, p. ej. `V60`.
@@ -49,3 +50,11 @@ Se imprime la referencia, la velocidad medida y el PWM cada 100 ms.
 
 **Uso** (Monitor Serie a 115200 baudios): enviar `P<grados>`, p. ej. `P90`.
 Se imprime la referencia, la posición medida y el PWM cada 100 ms.
+
+## Nota sobre `delay()` y el PWM
+
+Todos los sketches cambian el prescaler de Timer0 (`TCCR0B`) para subir el PWM
+de D5/D6 a 7.8 kHz, por encima del rango audible. Como efecto secundario,
+`delay()` y `millis()` corren 8 veces más rápido. Por eso los tiempos críticos
+(muestreo y control) usan Timer1, y los `delay()` de impresión se multiplican
+por `T0_FACTOR = 8`.

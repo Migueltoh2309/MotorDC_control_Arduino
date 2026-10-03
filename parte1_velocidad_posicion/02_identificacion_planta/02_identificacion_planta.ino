@@ -1,5 +1,6 @@
 // ------------------------------------------------------------------------- //
 // Incluyendo librerias
+#include <TimerOne.h>
 #include "MeanFilterLib.h"
 MeanFilter<float> meanFilter_rad(5);
 // ------------------------------------------------------------------------- //
@@ -25,7 +26,9 @@ float vel_filtered = 0; // velocidad angular filtrada en rad/s
 float vel_RPM_filtered = 0; // velocidad angular filtrada en RPM
 float value_PWM = 255;
 float duty = 0;
-bool started = false;
+volatile bool started = false;
+volatile bool new_sample = false; // la ISR avisa al loop que hay un dato nuevo
+volatile float V_applied = 0;     // voltaje aplicado en la última muestra
 // ------------------------------------------------------------------------- //
 // Interrupciones para lectura de encoder
 void lectura_encoder()
@@ -70,10 +73,22 @@ float count2rad() {
   return rad;
 }
 // ------------------------------------------------------------------------- //
+// Muestreo (cada dt = 10 ms, por Timer1). No se usa delay() porque el cambio
+// de prescaler de Timer0 (TCCR0B) hace que corra 8 veces más rápido.
+void samplingISR() {
+  radianes = count2rad();
+  vel = (radianes - lastRad) / dt;
+  vel_filtered = meanFilter_rad.AddValue(vel);
+  vel_RPM_filtered = vel_filtered * 60.0 / (2.0 * PI);
+  lastRad = radianes;
 
+  duty = started ? value_PWM * 100.0 / 255.0 : 0;
+  V_applied = (duty / 100.0) * V_supply; // Calcular voltaje aplicado
+  new_sample = true;
+}
 // ------------------------------------------------------------------------- //
 void setup() {
-  Serial.begin(112500); // Start serial at 112500 baud
+  Serial.begin(115200); // Start serial at 115200 baud
 
   // Inicialización de salidas
   pinMode(Dir1,OUTPUT);  
@@ -91,12 +106,14 @@ void setup() {
   cli();
 	attachInterrupt(digitalPinToInterrupt(Pin_encoder_A), lectura_encoder, CHANGE);
 	attachInterrupt(digitalPinToInterrupt(Pin_encoder_B), lectura_encoder, CHANGE);
+  Timer1.initialize(10000); // Interrupción cada 10 ms
+  Timer1.attachInterrupt(samplingISR);
   sei();
 
-  // Encender motor para pruebas
+  // Motor detenido hasta recibir 'S' desde MATLAB
   digitalWrite(Dir1,HIGH);
   digitalWrite(Dir2,LOW);
-  digitalWrite(PWM,HIGH);
+  analogWrite(PWM, 0);
 
 }
 // ------------------------------------------------------------------------- //
@@ -105,32 +122,28 @@ void loop() {
   // Revisión de comandos desde MATLAB
   if (Serial.available() > 0) {
     char command = Serial.read();
-    if (command == 'S') {  // Start motor
-      started = true;
+    if (command == 'S') {         // Start: escalón de voltaje
       digitalWrite(Dir1, HIGH);
       digitalWrite(Dir2, LOW);
-    } 
+      analogWrite(PWM, value_PWM);
+      started = true;
+    }
+    else if (command == 'X') {    // Stop
+      analogWrite(PWM, 0);
+      started = false;
+    }
   }
 
-  radianes = count2rad();
-  vel = (radianes - lastRad) / dt;
-  vel_filtered = meanFilter_rad.AddValue(vel);
-  vel_RPM_filtered = vel_filtered * 60.0 / (2.0 * PI);
+  // Enviar a MATLAB cada muestra nueva (100 Hz)
+  if (new_sample) {
+    noInterrupts();
+    float rpm = vel_RPM_filtered;
+    float volts = V_applied;
+    new_sample = false;
+    interrupts();
 
-  duty = value_PWM*100.0/255.0;
-  float V_applied = (duty / 100.0) * V_supply; // Calular voltaje aplicado
-
-  // Enviar datos a MATLAB
-  Serial.print(vel_RPM_filtered);
-  Serial.print(",");
-  Serial.println(V_applied);
-
-  // Aplicar PWM solo si está iniciado
-  if (started) {
-    analogWrite(PWM, value_PWM);
+    Serial.print(rpm);
+    Serial.print(",");
+    Serial.println(volts);
   }
-
-  lastRad = radianes;
-  delay(10);
 }
-

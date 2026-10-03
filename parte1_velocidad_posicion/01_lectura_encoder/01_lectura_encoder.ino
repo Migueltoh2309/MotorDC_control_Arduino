@@ -10,7 +10,10 @@ const uint8_t Dir2 = 5;
 const uint8_t PWM = 6;
 // ------------------------------------------------------------------------- //
 // Declaración de constantes
-#define PI 3.1415926535897932384626433832795 // PI
+#define PI 3.1415926535897932384626433832795
+// Al cambiar el prescaler de Timer0 (TCCR0B) para subir el PWM de D5/D6 a
+// 7.8 kHz, delay() y millis() corren 8 veces más rápido. Se compensa así:
+const uint16_t T0_FACTOR = 8;
 // ------------------------------------------------------------------------- //
 // Variables lectura encoder
 volatile int32_t cuentas = 0;
@@ -61,7 +64,7 @@ float count2rad(){
 }
 // ------------------------------------------------------------------------- //
 void setup() {
-  Serial.begin(112500); // Start serial at 112500 baud
+  Serial.begin(115200); // Start serial at 115200 baud
 
   // Inicialización de salidas
   pinMode(Dir1,OUTPUT);  
@@ -94,6 +97,6 @@ void loop() {
 
   //radianes = count2rad()/1000.0;
   Serial.println(cuentas);
-  delay(100);
+  delay(100 * T0_FACTOR); // 100 ms reales
 
 }

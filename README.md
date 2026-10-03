@@ -39,6 +39,10 @@ Se instalan desde el Library Manager del Arduino IDE:
 - **TimerOne**: interrupción periódica de 10 ms para los lazos de control
 - **MeanFilterLib**: filtro de media móvil para la velocidad
 
+> En Linux o macOS, MeanFilterLib 1.0.0 no compila porque incluye `arduino.h`
+> en minúsculas. Se arregla cambiándolo a `Arduino.h` en `MeanFilterLib.h`. En
+> Windows funciona tal cual.
+
 ## Autor
 
 Miguel Olortegui — UTEC

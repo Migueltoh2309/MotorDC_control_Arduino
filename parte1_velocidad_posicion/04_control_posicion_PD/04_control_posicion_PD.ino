@@ -13,6 +13,9 @@ const uint8_t PWM = 6;
 // ------------------------------------------------------------------------- //
 // Declaración de constantes
 #define PI 3.1415926535897932384626433832795
+// Al cambiar el prescaler de Timer0 (TCCR0B) para subir el PWM de D5/D6 a
+// 7.8 kHz, delay() y millis() corren 8 veces más rápido. Se compensa así:
+const uint16_t T0_FACTOR = 8;
 const float dt = 0.01;          // tiempo de muestreo (s)
 const float V_supply = 12.0;    // alimentación del motor
 // ------------------------------------------------------------------------- //
@@ -172,7 +175,7 @@ void loop() {
   Serial.print("\tPWM: ");
   Serial.println(value_PWM);
 
-  delay(100); // Update every 100 ms (10 Hz)
+  delay(100 * T0_FACTOR); // Update every 100 ms (10 Hz)
 }
 
 
