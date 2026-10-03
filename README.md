@@ -45,4 +45,4 @@ Se instalan desde el Library Manager del Arduino IDE:
 
 ## Autor
 
-Miguel Olortegui — UTEC
+MiTo Olórtegui Huamán — UTEC
